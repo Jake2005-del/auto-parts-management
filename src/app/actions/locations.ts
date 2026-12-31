@@ -93,7 +93,7 @@ async function requireLocationEditor() {
 
   if (
     profileError ||
-    (profile?.role !== "owner_manager" &&
+    (profile?.role !== "owner" &&
       profile?.role !== "warehouse_godown_staff")
   ) {
     return { supabase, error: "You are not authorized to manage locations." };

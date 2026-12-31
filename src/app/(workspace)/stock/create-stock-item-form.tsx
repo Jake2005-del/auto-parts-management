@@ -88,6 +88,18 @@ export function CreateStockItemForm({ items }: { items: StockItem[] }) {
         />
       </label>
 
+      <label className="stock-field" htmlFor="part-selling-price">
+        Default selling price (PKR, optional)
+        <input
+          id="part-selling-price"
+          max="9999999999.99"
+          min="0"
+          name="sellingPrice"
+          step="0.01"
+          type="number"
+        />
+      </label>
+
       <label className="stock-field" htmlFor="part-notes">
         Notes (optional, maximum 500 characters)
         <textarea id="part-notes" maxLength={500} name="notes" rows={4} />
@@ -95,6 +107,7 @@ export function CreateStockItemForm({ items }: { items: StockItem[] }) {
 
       <p className="stock-note">
         New parts always start with quantity zero. Use Stock In to add stock.
+        Leave the selling price blank until one is set.
       </p>
 
       <button className="button" disabled={pending} type="submit">

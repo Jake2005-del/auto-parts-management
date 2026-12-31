@@ -7,9 +7,15 @@ import { CreateStockItemForm } from "./create-stock-item-form";
 import { StockForm } from "./stock-form";
 import { StockItems } from "./stock-items";
 import { LocationAssignmentForm } from "./location-assignment-form";
+import {
+  VariantManager,
+  type StockVariant,
+  type VariantPolicyHistory,
+} from "./variant-manager";
 
 type ProfileRole =
-  | "owner_manager"
+  | "owner"
+  | "manager"
   | "counter_staff"
   | "warehouse_godown_staff";
 
@@ -20,6 +26,7 @@ type StockItem = {
   is_fictional: boolean;
   primary_identifier: string | null;
   notes: string | null;
+  selling_price: number | string | null;
   location_id: number | null;
 };
 
@@ -35,6 +42,7 @@ type GodownLocation = {
 type StockMovement = {
   id: number;
   item_id: string;
+  variant_id: number | null;
   movement_type: "stock_in" | "stock_out" | "adjustment";
   quantity_delta: number;
   reason: string;
@@ -113,15 +121,22 @@ async function AuthenticatedStock({
     );
   }
 
+  const { data: canManageVariantPolicies } =
+    role === "manager"
+      ? await supabase.rpc("has_permission", {
+          p_permission: "manage_inventory_variant_policies",
+        })
+      : { data: role === "owner" };
+
   const { data: itemsData, error: itemsError } = await supabase
     .from("stock_items")
-    .select("id, name, quantity, is_fictional, primary_identifier, notes, location_id")
+    .select("id, name, quantity, is_fictional, primary_identifier, notes, selling_price, location_id")
     .eq("is_fictional", true)
     .order("name");
 
   const { data: movementsData, error: movementsError } = await supabase
     .from("stock_movements")
-    .select("id, item_id, movement_type, quantity_delta, reason, created_at")
+    .select("id, item_id, variant_id, movement_type, quantity_delta, reason, created_at")
     .order("created_at", { ascending: false })
     .limit(50);
 
@@ -132,12 +147,45 @@ async function AuthenticatedStock({
     .order("label")
     .order("id");
 
+  const { data: variantsData, error: variantsError } = await supabase
+    .from("stock_variants")
+    .select("id, item_id, origin, quality, identifier, quantity, purchase_price, selling_price, location_id, is_active, is_default, return_allowed, return_days, warranty_allowed")
+    .order("item_id")
+    .order("id");
+
+  const { data: policyHistoryData, error: policyHistoryError } =
+    role === "owner" || (role === "manager" && canManageVariantPolicies === true)
+      ? await supabase
+          .from("stock_variant_policy_history")
+          .select(
+            "id, variant_id, action, previous_return_allowed, previous_return_days, previous_warranty_allowed, new_return_allowed, new_return_days, new_warranty_allowed, changed_by, changed_at",
+          )
+          .order("changed_at", { ascending: false })
+      : { data: [], error: null };
+
   const items = (itemsData ?? []) as StockItem[];
   const movements = (movementsData ?? []) as StockMovement[];
   const locations = (locationsData ?? []) as GodownLocation[];
-  const canWrite =
-    role === "owner_manager" || role === "counter_staff";
+  const variants = (variantsData ?? []) as StockVariant[];
+  const policyHistory = (policyHistoryData ?? []) as VariantPolicyHistory[];
+  const { data: canManageStockCorrections } =
+    role === "manager"
+      ? await supabase.rpc("has_permission", {
+          p_permission: "manage_stock_corrections",
+        })
+      : { data: role === "owner" };
+  const canManageParts =
+    role === "owner";
+  const canRecordMovement =
+    role === "owner" ||
+    (role === "manager" && canManageStockCorrections === true);
   const itemNames = new Map(items.map((item) => [item.id, item.name]));
+  const variantNames = new Map(
+    variants.map((variant) => [
+      variant.id,
+      [variant.origin, variant.quality].filter(Boolean).join(" / ") || variant.identifier || "Variant",
+    ]),
+  );
   const locationNames = new Map(locations.map((location) => [location.id, location.label]));
   const itemsWithLocations = items.map((item) => ({
     ...item,
@@ -148,7 +196,7 @@ async function AuthenticatedStock({
   }));
 
   return (
-    <div className="stock-page">
+    <div className="stock-page inventory-page">
         <header className="dashboard-header">
           <div>
             <p className="eyebrow">Fictional sample data</p>
@@ -159,7 +207,7 @@ async function AuthenticatedStock({
           </Link>
         </header>
 
-        {(itemsError || movementsError || locationsError) && (
+        {(itemsError || movementsError || locationsError || variantsError || policyHistoryError) && (
           <p className="form-message form-message-error" role="alert">
             Unable to load stock data. Please try again.
           </p>
@@ -170,10 +218,10 @@ async function AuthenticatedStock({
           loadError={Boolean(itemsError)}
           initialSearch={initialSearch}
           highlightedItemId={highlightedItemId}
-          canEdit={role === "owner_manager" || role === "counter_staff"}
+          canEdit={canManageParts}
         />
 
-        {canWrite && (
+        {canManageParts && (
           <section
             className="stock-card"
             id="create-part"
@@ -184,18 +232,35 @@ async function AuthenticatedStock({
           </section>
         )}
 
-        {canWrite && items.length > 0 && (
+        {canRecordMovement && items.length > 0 && (
           <section
             className="stock-card"
             id="record-stock"
             aria-labelledby="record-stock-title"
           >
             <h2 id="record-stock-title">Record stock movement</h2>
-            <StockForm items={items} />
+            <StockForm
+              items={items}
+              variants={variants.filter((variant) => variant.is_active)}
+            />
           </section>
         )}
 
-        {(role === "owner_manager" || role === "warehouse_godown_staff") &&
+        <VariantManager
+          items={items.map((item) => ({ id: item.id, name: item.name }))}
+          variants={variants}
+          locations={locations.map((location) => ({
+            id: location.id,
+            label: location.label,
+          }))}
+          canManage={
+            role === "owner" ||
+            (role === "manager" && canManageVariantPolicies === true)
+          }
+          policyHistory={policyHistory}
+        />
+
+        {(role === "owner" || role === "warehouse_godown_staff") &&
           items.length > 0 && (
             <section className="stock-card" aria-labelledby="assign-location-title">
               <h2 id="assign-location-title">Assign godown location</h2>
@@ -217,7 +282,12 @@ async function AuthenticatedStock({
                       {formatMovementType(movement.movement_type)}{" "}
                       {formatDelta(movement.quantity_delta)}
                     </span>
-                    <span>{movement.reason}</span>
+                    <span>
+                      {movement.variant_id
+                        ? `${variantNames.get(movement.variant_id) ?? "Variant"} — `
+                        : ""}
+                      {movement.reason}
+                    </span>
                     <time dateTime={movement.created_at}>
                       {formatPakistanTime(movement.created_at)}
                     </time>

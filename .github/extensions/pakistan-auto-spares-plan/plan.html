@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pakistan Auto Parts - 8 Stage Base Plan</title>
+  <style>
+    :root { color-scheme: light; --ink:#172033; --muted:#61708a; --line:#d9e0ea; --blue:#1d4ed8; --blue-soft:#eef4ff; --green:#166534; --green-soft:#ecfdf3; --amber:#92400e; --amber-soft:#fff7e6; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:#f6f8fb; }
+    header { padding:24px 28px 16px; background:white; border-bottom:1px solid var(--line); }
+    h1 { margin:0 0 4px; font-size:24px; }
+    h2 { margin:0 0 12px; font-size:18px; }
+    h3 { margin:0 0 8px; font-size:15px; }
+    .scope { display:inline-block; margin-top:8px; padding:6px 10px; border-radius:999px; background:var(--amber-soft); color:var(--amber); font-weight:700; }
+    main { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:16px; max-width:1440px; margin:0 auto; padding:16px; }
+    section, aside { background:white; border:1px solid var(--line); border-radius:12px; padding:16px; }
+    .meta-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+    .meta { border:1px solid var(--line); border-radius:8px; padding:10px; }
+    .meta strong { display:block; }
+    .stage { border:1px solid var(--line); border-radius:10px; margin:10px 0; overflow:hidden; }
+    .stage-head { display:grid; grid-template-columns:40px minmax(160px,1fr) minmax(220px,1fr) minmax(220px,1fr); align-items:start; background:var(--blue-soft); }
+    .stage-head > * { padding:12px; border-right:1px solid var(--line); }
+    .stage-head > :last-child { border-right:0; }
+    .num { text-align:center; font-weight:800; color:var(--blue); }
+    .stage-title { font-weight:800; }
+    .label { display:block; margin-bottom:4px; color:var(--muted); font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+    .stage-body { display:grid; grid-template-columns:40px minmax(160px,1fr) minmax(220px,1fr) minmax(220px,1fr); }
+    .stage-body > * { padding:12px; border-right:1px solid var(--line); }
+    .stage-body > :last-child { border-right:0; }
+    ul { margin:6px 0 0 18px; padding:0; }
+    li { margin:3px 0; }
+    aside { align-self:start; position:sticky; top:16px; }
+    .gate { border-top:1px solid var(--line); padding:10px 0; }
+    .gate:first-of-type { border-top:0; }
+    .gate-row { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+    select { min-width:105px; padding:5px 7px; border:1px solid var(--line); border-radius:6px; background:white; }
+    .status { display:inline-block; border-radius:999px; padding:3px 8px; background:var(--amber-soft); color:var(--amber); font-size:12px; font-weight:800; }
+    .status.approved { background:var(--green-soft); color:var(--green); }
+    .status.reconsider { background:#fee2e2; color:#991b1b; }
+    .deliverable-group { margin-top:14px; }
+    .deliverable-group h3 { border-bottom:1px solid var(--line); padding-bottom:6px; }
+    .checklist { list-style:none; margin-left:0; }
+    .checklist li { position:relative; padding-left:24px; }
+    .checklist li::before { content:"\\2610"; position:absolute; left:0; color:var(--blue); font-size:16px; }
+    .not-yet { background:#fff4f4; border:1px solid #fecaca; border-radius:8px; padding:10px; color:#7f1d1d; }
+    .error { color:#991b1b; background:#fee2e2; border:1px solid #fecaca; border-radius:8px; padding:8px; margin-top:8px; }
+    [role="status"] { min-height:20px; }
+    @media (max-width:900px) { main { grid-template-columns:1fr; } aside { position:static; } .meta-grid { grid-template-columns:1fr; } .stage-head,.stage-body { grid-template-columns:36px 1fr; } .stage-head > :nth-child(n+3),.stage-body > :nth-child(n+3) { grid-column:2; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Pakistan Auto Spare Parts - 8 Stage Base Plan</h1>
+    <div>Initially selected segment: <strong>Wholesale Auto Spare-Parts Businesses (B2B)</strong>, based only on customers observed at the brother's shop in <strong>Badami Bagh, Lahore</strong>.</div>
+    <div class="scope">Currently approved scope: Canvas base plan and Stage 1 research only</div>
+  </header>
+  <main>
+    <section>
+      <h2>Program Overview</h2>
+      <div class="meta-grid">
+        <div class="meta"><strong>Market</strong>Pakistan</div>
+        <div class="meta"><strong>Industry</strong>Automotive spare parts</div>
+        <div class="meta"><strong>Currency / Time zone</strong>PKR / Asia/Karachi</div>
+      </div>
+      <div class="not-yet"><strong>Not approved for creation yet:</strong> application, website, database schema, Supabase setup, application code, or market research documents beyond the current Stage 1 plan.</div>
+
+      <h2 style="margin-top:18px">Stages</h2>
+      <div class="meta"><strong>Stage 1 research draft</strong> Prepared in <code>discovery/02-stage1-pakistan-market-research.md</code>. Status: expanded draft for review; wholesale B2B remains a candidate, not a final segment decision.</div>
+
+      <div class="stage">
+        <div class="stage-head"><div class="num">1</div><div class="stage-title">Industry and market research</div><div><span class="label">Business</span>Validate the initial segment and identify market constraints.</div><div><span class="label">Software</span>Define evidence sources and data needed for planning.</div></div>
+        <div class="stage-body"><div></div><div><span class="label">Activities</span><ul><li>Compare wholesale B2B with retail, distributors, importers, online sellers and other alternatives.</li><li>Map available alternatives and market-specific constraints.</li><li>Record sources, dates and confidence levels.</li></ul></div><div><span class="label">Outputs</span><ul><li>Market and segment overview.</li><li>Competitor/alternative comparison.</li></ul></div><div><span class="label">Gate</span>Confirm wholesale B2B or reconsider it.</div></div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-head"><div class="num">2</div><div class="stage-title">Customer and workflow discovery</div><div><span class="label">Business</span>Interview owners and staff; map the real wholesale workflow.</div><div><span class="label">Software</span>Translate observed behaviour into candidate systems needs.</div></div>
+        <div class="stage-body"><div></div><div><span class="label">Activities</span><ul><li>Explore purchasing, stock, identification, fitment, sales, credit and fulfilment.</li><li>Create interview guide and existing-workflow map.</li></ul></div><div><span class="label">Outputs</span><ul><li>Customer interview guide.</li><li>Workflow maps.</li></ul></div><div><span class="label">Gate</span>Approve target-user and workflow scope before validation.</div></div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-head"><div class="num">3</div><div class="stage-title">Problem validation and prioritization</div><div><span class="label">Business</span>Separate evidence from hypotheses and rank commercial pain.</div><div><span class="label">Software</span>Map only high-confidence problems to potential system capabilities.</div></div>
+        <div class="stage-body"><div></div><div><span class="label">Activities</span><ul><li>Create problem records with evidence and confidence.</li><li>Rank impact, frequency, urgency and willingness to pay.</li></ul></div><div><span class="label">Outputs</span><ul><li>Problem register.</li><li>Prioritized opportunity list.</li><li>Recommended target segment and rationale.</li></ul></div><div><span class="label">Gate</span>Approve validated problem priorities before product definition.</div></div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-head"><div class="num">4</div><div class="stage-title">Product and commercial model</div><div><span class="label">Business</span>Define buyer, value, category, pricing, sales and support.</div><div><span class="label">Software</span>Define MVP boundaries and excluded capabilities.</div></div>
+        <div class="stage-body"><div></div><div><span class="label">Activities</span><ul><li>Write validated problem statement and value proposition.</li><li>Create pricing hypotheses and acquisition plan.</li></ul></div><div><span class="label">Outputs</span><ul><li>Product brief.</li><li>Target customer/buyer profile.</li><li>MVP scope and exclusions.</li><li>Commercial validation plan.</li></ul></div><div><span class="label">Gate</span>Approve product category, buyer and MVP before UX planning.</div></div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-head"><div class="num">5</div><div class="stage-title">Product requirements and UX planning</div><div><span class="label">Business</span>Validate proposed and existing journeys; define roles and measures.</div><div><span class="label">Software</span>Define PRD, routes, permissions, wireframes and acceptance criteria.</div></div>
+        <div class="stage-body"><div></div><div><span class="label">Activities</span><ul><li>Document personas and journeys.</li><li>Map pages and dashboard information.</li></ul></div><div><span class="label">Outputs</span><ul><li>PRD.</li><li>User roles and permissions.</li><li>User journeys and page list.</li><li>Acceptance criteria and MVP roadmap.</li></ul></div><div><span class="label">Gate</span>Approve requirements and UX before architecture.</div></div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-head"><div class="num">6</div><div class="stage-title">Technical architecture</div><div><span class="label">Business</span>Confirm operational, privacy, support and reliability requirements.</div><div><span class="label">Software</span>Specify Next.js, Supabase, PostgreSQL, Auth, RLS and storage.</div></div>
+        <div class="stage-body"><div></div><div><span class="label">Activities</span><ul><li>Document entities, tenant isolation, authorization and boundaries.</li><li>Define backup, recovery, logging and deployment needs.</li></ul></div><div><span class="label">Outputs</span><ul><li>Architecture document.</li><li>Database schema and migrations.</li><li>RLS and authorization policies.</li></ul></div><div><span class="label">Gate</span>Approve architecture and security before development.</div></div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-head"><div class="num">7</div><div class="stage-title">Development</div><div><span class="label">Business</span>Confirm behavior and test real business scenarios incrementally.</div><div><span class="label">Software</span>Implement approved MVP in small, verified increments.</div></div>
+        <div class="stage-body"><div></div><div><span class="label">Activities</span><ul><li>Identify pages, components, tables and policies per feature.</li><li>Implement normal and failure behavior.</li></ul></div><div><span class="label">Outputs</span><ul><li>Next.js application.</li><li>Reusable UI components.</li><li>Tests.</li></ul></div><div><span class="label">Gate</span>Approve each completed increment and the final MVP before release preparation.</div></div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-head"><div class="num">8</div><div class="stage-title">Testing, deployment and handover</div><div><span class="label">Business</span>Accept usability, support and operational readiness.</div><div><span class="label">Software</span>Run checks and deliver setup, migrations and limitations.</div></div>
+        <div class="stage-body"><div></div><div><span class="label">Activities</span><ul><li>Test journeys, authorization, isolation, calculations and edge cases.</li><li>Run lint, type checks and available tests.</li></ul></div><div><span class="label">Outputs</span><ul><li>Setup and deployment documentation.</li><li>Completed/incomplete feature list and known limitations.</li></ul></div><div><span class="label">Gate</span>Approve release or document an explicit hold.</div></div>
+      </div>
+
+      <div class="deliverable-group">
+        <h3>Complete Deliverable Checklist</h3>
+        <div class="deliverable-group">
+          <h3>Market discovery outputs</h3>
+          <ul class="checklist">
+            <li>Market and segment overview</li>
+            <li>Competitor / alternative comparison</li>
+            <li>Customer interview guide</li>
+            <li>Workflow maps</li>
+            <li>Problem register with evidence and confidence labels</li>
+            <li>Prioritized opportunity list</li>
+            <li>Recommended initial target segment and rationale</li>
+          </ul>
+        </div>
+        <div class="deliverable-group">
+          <h3>Product planning outputs</h3>
+          <ul class="checklist">
+            <li>Product brief</li>
+            <li>Target customer and buyer profile</li>
+            <li>Validated problem statement</li>
+            <li>Value proposition</li>
+            <li>PRD</li>
+            <li>MVP scope and exclusions</li>
+            <li>User roles and permissions</li>
+            <li>User journeys and page list</li>
+            <li>Commercial validation plan</li>
+            <li>Acceptance criteria</li>
+          </ul>
+        </div>
+        <div class="deliverable-group">
+          <h3>Technical outputs</h3>
+          <ul class="checklist">
+            <li>Architecture document</li>
+            <li>Database schema and migrations</li>
+            <li>RLS and authorization policies</li>
+            <li>Next.js application</li>
+            <li>Reusable UI components</li>
+            <li>Tests</li>
+            <li>Setup and deployment documentation</li>
+          </ul>
+        </div>
+        <div class="deliverable-group">
+          <h3>Stage 1 research controls and completeness</h3>
+          <ul class="checklist">
+            <li>Pakistan market overview with research date and sources</li>
+            <li>Potential customer-segment overview and segment-comparison matrix</li>
+            <li>Common workflows to investigate</li>
+            <li>Market constraints and adoption considerations</li>
+            <li>Competitors and alternatives, including paper registers, spreadsheets, generic POS, existing platforms, custom systems and WhatsApp/social commerce</li>
+            <li>Unverified assumptions and unresolved questions</li>
+            <li>Evidence register and confidence labels: confirmed, research-supported, observed, hypothesis and recommendation</li>
+            <li>Source URLs and research dates</li>
+          </ul>
+        </div>
+        <div class="deliverable-group">
+          <h3>Future-stage requirement controls</h3>
+          <ul class="checklist">
+            <li>Stage 2: interview guide, workflow maps, and open questions for all segment-relevant business areas</li>
+            <li>Stage 3: complete problem records and explicit prioritization criteria</li>
+            <li>Stage 4: exact buyer, users, value proposition, category, MVP, exclusions, pricing, sales, onboarding, support and risks</li>
+            <li>Stage 5: personas, existing/proposed journeys, functional/non-functional requirements, permissions matrix, routes, dashboard, wireframes and acceptance criteria</li>
+            <li>Stage 6: architecture, entities, tenant model, authorization, RLS, storage, boundaries, logging, backup, recovery and deployment</li>
+            <li>Stage 7: feature problem, behavior, affected surfaces, incremental implementation and normal/failure tests</li>
+            <li>Stage 8: journey, validation, authorization, isolation, calculations, edge and device tests, lint/type/tests, setup and handover</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <h2>Approval Gates</h2>
+      <div id="gates"></div>
+      <div id="gate-error" class="error" role="alert" hidden></div>
+      <div id="gate-status" role="status" aria-live="polite"></div>
+    </aside>
+  </main>
+
+  <script>
+    const gates = [
+      ["scope", "Current scope", "Canvas base plan and Stage 1 research only"],
+      ["stage-1", "Stage 1", "Confirm wholesale B2B or reconsider it"],
+      ["stage-2", "Stage 2", "Approve target users and workflow scope"],
+      ["stage-3", "Stage 3", "Approve validated problem priorities"],
+      ["stage-4", "Stage 4", "Approve product and commercial model"],
+      ["stage-5", "Stage 5", "Approve requirements and UX"],
+      ["stage-6", "Stage 6", "Approve architecture and security"],
+      ["stage-7", "Stage 7", "Approve development increments / MVP"],
+      ["stage-8", "Stage 8", "Approve release or an explicit hold"]
+    ];
+    let state = { gates: { scope:"approved", "stage-1":"pending", "stage-2":"pending", "stage-3":"pending", "stage-4":"pending", "stage-5":"pending", "stage-6":"pending", "stage-7":"pending", "stage-8":"pending" } };
+
+    function render() {
+      const host = document.getElementById("gates");
+      host.innerHTML = gates.map(([id,title,note]) => {
+        const status = state.gates[id] || "pending";
+        return `<div class="gate"><div class="gate-row"><strong>${title}</strong><span class="status ${status}">${status}</span></div><div>${note}</div><label>Decision <select data-gate="${id}" ${id === "scope" ? "disabled" : ""}><option value="pending" ${status==="pending"?"selected":""}>Pending</option><option value="approved" ${status==="approved"?"selected":""}>Approved</option><option value="reconsider" ${status==="reconsider"?"selected":""}>Reconsider</option></select></label></div>`;
+      }).join("");
+      host.querySelectorAll("select[data-gate]").forEach(select => select.addEventListener("change", async event => {
+        const gateId = event.target.dataset.gate;
+        const previousStatus = state.gates[gateId];
+        const errorBox = document.getElementById("gate-error");
+        const statusBox = document.getElementById("gate-status");
+        errorBox.hidden = true;
+        statusBox.textContent = "Saving...";
+        try {
+          const response = await fetch("/api/gate", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ gateId, status:event.target.value }) });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Could not update gate");
+          state = result;
+          render();
+          statusBox.textContent = "Gate status saved.";
+        } catch (error) {
+          state.gates[gateId] = previousStatus;
+          render();
+          errorBox.textContent = error.message;
+          errorBox.hidden = false;
+          statusBox.textContent = "";
+        }
+      }));
+    }
+
+    fetch("/api/state").then(async response => {
+      if (!response.ok) throw new Error(await response.text());
+      state = await response.json();
+      render();
+    }).catch(error => { document.getElementById("gates").textContent = error.message; });
+  </script>
+</body>
+</html>

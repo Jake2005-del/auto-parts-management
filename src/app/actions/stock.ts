@@ -11,6 +11,25 @@ export type StockActionState = {
   warningIdentifier?: string;
 };
 
+function parseSellingPrice(value: FormDataEntryValue | null) {
+  if (typeof value !== "string") {
+    return { error: "Enter a valid selling price." } as const;
+  }
+
+  const normalizedValue = value.trim();
+  if (!normalizedValue) {
+    return { value: null } as const;
+  }
+
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(normalizedValue)) {
+    return {
+      error: "Enter a non-negative PKR price with up to two decimal places.",
+    } as const;
+  }
+
+  return { value: Number(normalizedValue) } as const;
+}
+
 export async function createStockItem(
   _previousState: StockActionState,
   formData: FormData,
@@ -18,13 +37,20 @@ export async function createStockItem(
   const nameValue = formData.get("name");
   const identifierValue = formData.get("primaryIdentifier");
   const notesValue = formData.get("notes");
+  const sellingPriceResult = parseSellingPrice(formData.get("sellingPrice"));
 
   if (
     typeof nameValue !== "string" ||
     typeof identifierValue !== "string" ||
-    typeof notesValue !== "string"
+    typeof notesValue !== "string" ||
+    "error" in sellingPriceResult
   ) {
-    return { error: "Enter the part name and valid optional details." };
+    return {
+      error:
+        "error" in sellingPriceResult
+          ? sellingPriceResult.error
+          : "Enter the part name and valid optional details.",
+    };
   }
 
   const name = nameValue.trim();
@@ -57,8 +83,7 @@ export async function createStockItem(
 
   if (
     profileError ||
-    (profile?.role !== "owner_manager" &&
-      profile?.role !== "counter_staff")
+    profile?.role !== "owner"
   ) {
     return { error: "You are not authorized to create parts." };
   }
@@ -69,6 +94,7 @@ export async function createStockItem(
       p_name: name,
       p_primary_identifier: primaryIdentifier || null,
       p_notes: notes || null,
+      p_selling_price: sellingPriceResult.value,
     },
   );
 
@@ -80,7 +106,9 @@ export async function createStockItem(
       return { error: "You are not authorized to create parts." };
     }
     if (error.code === "22023") {
-      return { error: "Check the part name and notes, then try again." };
+      return {
+        error: "Check the part name, notes, and selling price, then try again.",
+      };
     }
     return { error: "Unable to create the part. Try again." };
   }
@@ -106,14 +134,21 @@ export async function editStockItem(
   const nameValue = formData.get("name");
   const identifierValue = formData.get("primaryIdentifier");
   const notesValue = formData.get("notes");
+  const sellingPriceResult = parseSellingPrice(formData.get("sellingPrice"));
 
   if (
     typeof itemIdValue !== "string" ||
     typeof nameValue !== "string" ||
     typeof identifierValue !== "string" ||
-    typeof notesValue !== "string"
+    typeof notesValue !== "string" ||
+    "error" in sellingPriceResult
   ) {
-    return { error: "Enter valid part details." };
+    return {
+      error:
+        "error" in sellingPriceResult
+          ? sellingPriceResult.error
+          : "Enter valid part details.",
+    };
   }
 
   const name = nameValue.trim();
@@ -146,8 +181,7 @@ export async function editStockItem(
 
   if (
     profileError ||
-    (profile?.role !== "owner_manager" &&
-      profile?.role !== "counter_staff")
+    profile?.role !== "owner"
   ) {
     return { error: "You are not authorized to edit parts." };
   }
@@ -157,6 +191,7 @@ export async function editStockItem(
     p_name: name,
     p_primary_identifier: primaryIdentifier || null,
     p_notes: notes || null,
+    p_selling_price: sellingPriceResult.value,
   });
 
   if (error) {
@@ -170,7 +205,9 @@ export async function editStockItem(
       return { error: "The selected part no longer exists." };
     }
     if (error.code === "22023") {
-      return { error: "Check the part name and notes, then try again." };
+      return {
+        error: "Check the part name, notes, and selling price, then try again.",
+      };
     }
     return { error: "Unable to edit the part. Try again." };
   }
@@ -199,12 +236,13 @@ export async function recordStockMovement(
   formData: FormData,
 ): Promise<StockActionState> {
   const itemIdValue = formData.get("itemId");
+  const variantIdValue = formData.get("variantId");
   const movementTypeValue = formData.get("movementType");
   const quantityValue = formData.get("quantity");
   const reasonValue = formData.get("reason");
 
   if (
-    typeof itemIdValue !== "string" ||
+    (typeof itemIdValue !== "string" && typeof variantIdValue !== "string") ||
     typeof movementTypeValue !== "string" ||
     typeof quantityValue !== "string" ||
     typeof reasonValue !== "string"
@@ -256,20 +294,42 @@ export async function recordStockMovement(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (
-    profileError ||
-    (profile?.role !== "owner_manager" &&
-      profile?.role !== "counter_staff")
-  ) {
+  let canRecordMovement =
+    !profileError && profile?.role === "owner";
+
+  if (!profileError && profile?.role === "manager") {
+    const { data, error: permissionError } = await supabase.rpc(
+      "has_permission",
+      { p_permission: "manage_stock_corrections" },
+    );
+    canRecordMovement =
+      !permissionError && data === true;
+  }
+
+  if (!canRecordMovement) {
     return { error: "You are not authorized to record stock movements." };
   }
 
-  const { error } = await supabase.rpc("record_stock_movement", {
-    p_item_id: itemIdValue,
-    p_movement_type: movementTypeValue,
-    p_quantity: quantity,
-    p_reason: reason,
-  });
+  let error;
+  if (typeof variantIdValue === "string" && variantIdValue) {
+    const variantId = Number(variantIdValue);
+    if (!Number.isSafeInteger(variantId) || variantId <= 0) {
+      return { error: "Choose a valid stock variant." };
+    }
+    ({ error } = await supabase.rpc("record_stock_variant_movement", {
+      p_variant_id: variantId,
+      p_movement_type: movementTypeValue,
+      p_quantity: quantity,
+      p_reason: reason,
+    }));
+  } else {
+    ({ error } = await supabase.rpc("record_stock_movement", {
+      p_item_id: itemIdValue,
+      p_movement_type: movementTypeValue,
+      p_quantity: quantity,
+      p_reason: reason,
+    }));
+  }
 
   if (error) {
     if (error.code === "P0002") {
@@ -330,7 +390,7 @@ export async function assignStockItemLocation(
 
   if (
     profileError ||
-    (profile?.role !== "owner_manager" &&
+    (profile?.role !== "owner" &&
       profile?.role !== "warehouse_godown_staff")
   ) {
     return { error: "You are not authorized to assign locations." };
@@ -364,4 +424,237 @@ export async function assignStockItemLocation(
         ? "Location unassigned successfully."
         : "Location assigned successfully.",
   };
+}
+
+async function authorizeVariantPolicy(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) return { user: null, error: "Sign in again before managing variants." };
+
+  const { data: profile, error: profileError } = await supabase
+    .from("app_profiles")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (profileError || !profile) {
+    return { user: null, error: "Unable to verify variant permissions." };
+  }
+  if (profile.role === "owner") return { user, error: null };
+  if (profile.role === "manager") {
+    const { data, error: permissionError } = await supabase.rpc(
+      "has_permission",
+      { p_permission: "manage_inventory_variant_policies" },
+    );
+    if (!permissionError && data === true) return { user, error: null };
+  }
+  return { user: null, error: "Only an Owner or authorized Manager can manage variants." };
+}
+
+function parseVariantForm(formData: FormData) {
+  const itemId = formData.get("itemId");
+  const variantId = formData.get("variantId");
+  const origin = formData.get("origin");
+  const quality = formData.get("quality");
+  const identifier = formData.get("identifier");
+  const purchasePrice = formData.get("purchasePrice");
+  const sellingPrice = formData.get("sellingPrice");
+  const locationId = formData.get("locationId");
+  const returnAllowed = formData.get("returnAllowed") === "on";
+  const returnDays = formData.get("returnDays");
+  const warrantyAllowed = formData.get("warrantyAllowed") === "on";
+
+  if (
+    (typeof itemId !== "string" && typeof variantId !== "string") ||
+    typeof origin !== "string" ||
+    typeof quality !== "string" ||
+    typeof identifier !== "string" ||
+    typeof purchasePrice !== "string" ||
+    typeof sellingPrice !== "string" ||
+    typeof locationId !== "string" ||
+    typeof returnDays !== "string"
+  ) {
+    return { ok: false as const, error: "Enter valid variant details." };
+  }
+  if (!origin.trim() && !quality.trim()) {
+    return { ok: false as const, error: "Enter origin or quality." };
+  }
+  if (origin.trim().length > 100 || quality.trim().length > 100 || identifier.trim().length > 150) {
+    return { ok: false as const, error: "One or more variant values is too long." };
+  }
+
+  function parseOptionalPrice(value: string) {
+    if (!value.trim()) return { ok: true as const, value: null as number | null };
+    if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(value.trim())) {
+      return { ok: false as const, error: "Prices must be non-negative and use up to two decimal places." };
+    }
+    const parsed = Number(value);
+    return { ok: true as const, value: parsed };
+  }
+
+  const purchase = parseOptionalPrice(purchasePrice);
+  if (!purchase.ok) return purchase;
+  const selling = parseOptionalPrice(sellingPrice);
+  if (!selling.ok) return selling;
+
+  const location = locationId.trim() ? Number(locationId) : null;
+  if (location !== null && (!Number.isSafeInteger(location) || location <= 0)) {
+    return { ok: false as const, error: "Choose a valid godown location." };
+  }
+  const days = returnAllowed ? Number(returnDays) : 0;
+  if (
+    returnAllowed &&
+    (!Number.isSafeInteger(days) || days < 1 || days > 3650)
+  ) {
+    return { ok: false as const, error: "Return days must be between 1 and 3650." };
+  }
+
+  return {
+    ok: true as const,
+    itemId: typeof itemId === "string" ? itemId : null,
+    variantId: typeof variantId === "string" && variantId ? Number(variantId) : null,
+    origin: origin.trim(),
+    quality: quality.trim(),
+    identifier: identifier.trim(),
+    purchasePrice: purchase.value,
+    sellingPrice: selling.value,
+    location,
+    returnAllowed,
+    days,
+    warrantyAllowed,
+  };
+}
+
+export async function createStockVariant(
+  _previousState: StockActionState,
+  formData: FormData,
+): Promise<StockActionState> {
+  const parsed = parseVariantForm(formData);
+  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.itemId) return { error: "Choose a stock item." };
+
+  const supabase = await createSupabaseServerClient();
+  const authorized = await authorizeVariantPolicy(supabase);
+  if (authorized.error) return { error: authorized.error };
+
+  const { error } = await supabase.rpc("create_stock_variant", {
+    p_item_id: parsed.itemId,
+    p_origin: parsed.origin || null,
+    p_quality: parsed.quality || null,
+    p_identifier: parsed.identifier || null,
+    p_purchase_price: parsed.purchasePrice,
+    p_selling_price: parsed.sellingPrice,
+    p_location_id: parsed.location,
+    p_return_allowed: parsed.returnAllowed,
+    p_return_days: parsed.days,
+    p_warranty_allowed: parsed.warrantyAllowed,
+  });
+  if (error) return { error: error.code === "42501" ? "Only an Owner or authorized Manager can manage variants." : "Unable to create the stock variant." };
+
+  revalidatePath("/stock");
+  revalidatePath("/dashboard");
+  return { message: "Stock variant created." };
+}
+
+export async function updateStockVariant(
+  _previousState: StockActionState,
+  formData: FormData,
+): Promise<StockActionState> {
+  const parsed = parseVariantForm(formData);
+  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.variantId) return { error: "Choose a stock variant." };
+
+  const supabase = await createSupabaseServerClient();
+  const authorized = await authorizeVariantPolicy(supabase);
+  if (authorized.error) return { error: authorized.error };
+
+  const { error } = await supabase.rpc("update_stock_variant", {
+    p_variant_id: parsed.variantId,
+    p_origin: parsed.origin || null,
+    p_quality: parsed.quality || null,
+    p_identifier: parsed.identifier || null,
+    p_purchase_price: parsed.purchasePrice,
+    p_selling_price: parsed.sellingPrice,
+    p_location_id: parsed.location,
+    p_return_allowed: parsed.returnAllowed,
+    p_return_days: parsed.days,
+    p_warranty_allowed: parsed.warrantyAllowed,
+  });
+  if (error) return { error: "Unable to update the stock variant. Check the values and permissions." };
+
+  revalidatePath("/stock");
+  revalidatePath("/dashboard");
+  return { message: "Stock variant updated." };
+}
+
+export async function setStockVariantActive(
+  _previousState: StockActionState,
+  formData: FormData,
+): Promise<StockActionState> {
+  const variantIdValue = formData.get("variantId");
+  const isActiveValue = formData.get("isActive");
+  if (
+    typeof variantIdValue !== "string" ||
+    (isActiveValue !== "true" && isActiveValue !== "false")
+  ) {
+    return { error: "Choose a stock variant." };
+  }
+  const variantId = Number(variantIdValue);
+  if (!Number.isSafeInteger(variantId) || variantId <= 0) {
+    return { error: "Choose a valid stock variant." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const authorized = await authorizeVariantPolicy(supabase);
+  if (authorized.error) return { error: authorized.error };
+
+  const { error } = await supabase.rpc("set_stock_variant_active", {
+    p_variant_id: variantId,
+    p_is_active: isActiveValue === "true",
+  });
+  if (error?.code === "42501") {
+    return { error: "Only an Owner or authorized Manager can manage variants." };
+  }
+  if (error?.code === "P0002") {
+    return { error: "The selected stock variant no longer exists." };
+  }
+  if (error?.code === "22023") {
+    return {
+      error:
+        "A default variant, a variant with stock, or a variant used by a pending purchase or draft sale cannot be deactivated.",
+    };
+  }
+  if (error) return { error: "Unable to change the stock variant status." };
+
+  revalidatePath("/stock");
+  revalidatePath("/dashboard");
+  return { message: isActiveValue === "true" ? "Variant activated." : "Variant deactivated." };
+}
+
+export async function setDefaultStockVariant(
+  _previousState: StockActionState,
+  formData: FormData,
+): Promise<StockActionState> {
+  const variantIdValue = formData.get("variantId");
+  if (typeof variantIdValue !== "string") return { error: "Choose a stock variant." };
+  const variantId = Number(variantIdValue);
+  if (!Number.isSafeInteger(variantId) || variantId <= 0) {
+    return { error: "Choose a valid stock variant." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const authorized = await authorizeVariantPolicy(supabase);
+  if (authorized.error) return { error: authorized.error };
+
+  const { error } = await supabase.rpc("set_default_stock_variant", {
+    p_variant_id: variantId,
+  });
+  if (error) return { error: "Unable to set the default variant." };
+
+  revalidatePath("/stock");
+  revalidatePath("/purchases");
+  revalidatePath("/sales");
+  revalidatePath("/dashboard");
+  return { message: "Default compatibility variant changed." };
 }

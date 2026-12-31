@@ -13,6 +13,7 @@ type StockItem = {
   quantity: number;
   primary_identifier: string | null;
   notes: string | null;
+  selling_price: number | string | null;
 };
 
 const initialState: StockActionState = {};
@@ -93,6 +94,22 @@ export function EditStockItemForm({
         />
       </label>
 
+      <label
+        className="stock-field"
+        htmlFor={`edit-selling-price-${item.id}`}
+      >
+        Default selling price (PKR, optional)
+        <input
+          defaultValue={item.selling_price ?? ""}
+          id={`edit-selling-price-${item.id}`}
+          max="9999999999.99"
+          min="0"
+          name="sellingPrice"
+          step="0.01"
+          type="number"
+        />
+      </label>
+
       <label className="stock-field" htmlFor={`edit-notes-${item.id}`}>
         Notes (optional, maximum 500 characters)
         <textarea
@@ -106,7 +123,7 @@ export function EditStockItemForm({
 
       <p className="stock-note">
         Quantity is read-only here: {item.quantity}. Use an approved stock
-        movement to change it.
+        movement to change it. Leave the selling price blank to unset it.
       </p>
 
       <button className="button" disabled={pending} type="submit">

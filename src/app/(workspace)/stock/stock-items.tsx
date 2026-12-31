@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+
+import { Badge } from "@/components/ui";
+
 import { EditStockItemForm } from "./edit-stock-item-form";
 
 type StockItem = {
@@ -9,6 +12,7 @@ type StockItem = {
   quantity: number;
   primary_identifier: string | null;
   notes: string | null;
+  selling_price: number | string | null;
   location_label?: string | null;
 };
 
@@ -73,6 +77,7 @@ export function StockItems({
               <tr>
                 <th scope="col">Part name</th>
                 <th scope="col">Primary identifier</th>
+                <th scope="col">Selling price</th>
                 <th scope="col">Current quantity</th>
                 <th scope="col">Location</th>
                 {canEdit && <th scope="col">Actions</th>}
@@ -93,7 +98,18 @@ export function StockItems({
                 >
                   <td>{item.name}</td>
                   <td>{item.primary_identifier ?? "Not provided"}</td>
-                  <td>{item.quantity}</td>
+                  <td>
+                    {item.selling_price === null
+                      ? "Not set"
+                      : `PKR ${Number(item.selling_price).toFixed(2)}`}
+                  </td>
+                  <td>
+                    {item.quantity === 0 ? (
+                      <Badge tone="danger">0 · Out of stock</Badge>
+                    ) : (
+                      item.quantity
+                    )}
+                  </td>
                   <td>{item.location_label ?? "Unassigned"}</td>
                   {canEdit && (
                     <td>

@@ -13,9 +13,24 @@ type StockItem = {
   quantity: number;
 };
 
+type StockVariant = {
+  id: number;
+  item_id: string;
+  origin: string | null;
+  quality: string | null;
+  identifier: string | null;
+  quantity: number;
+};
+
 const initialState: StockActionState = {};
 
-export function StockForm({ items }: { items: StockItem[] }) {
+export function StockForm({
+  items,
+  variants,
+}: {
+  items: StockItem[];
+  variants: StockVariant[];
+}) {
   const [state, action, pending] = useActionState(
     recordStockMovement,
     initialState,
@@ -23,7 +38,7 @@ export function StockForm({ items }: { items: StockItem[] }) {
   const [movementType, setMovementType] = useState("stock_in");
   useEffect(() => {
     if (window.location.hash === "#record-stock") {
-      document.getElementById("stock-item")?.focus();
+      document.getElementById("stock-variant")?.focus();
     }
   }, []);
 
@@ -58,14 +73,21 @@ export function StockForm({ items }: { items: StockItem[] }) {
         </p>
       )}
 
-      <label className="stock-field" htmlFor="stock-item">
-        Stock item
-        <select id="stock-item" name="itemId" required>
-          {items.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name} ({item.quantity})
+      <label className="stock-field" htmlFor="stock-variant">
+        Stock variant
+        <select id="stock-variant" name="variantId" required>
+          {variants.map((variant) => {
+            const item = items.find((candidate) => candidate.id === variant.item_id);
+            const label =
+              [variant.origin, variant.quality].filter(Boolean).join(" / ") ||
+              variant.identifier ||
+              "Variant";
+            return (
+            <option key={variant.id} value={variant.id}>
+              {item?.name ?? "Stock item"} — {label} ({variant.quantity})
             </option>
-          ))}
+            );
+          })}
         </select>
       </label>
 

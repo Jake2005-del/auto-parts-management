@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "pakistan-auto-spares-plan",
+      "displayName": "Pakistan Auto Parts - 8 Stage Base Plan",
+      "description": "Tracks the approved discovery plan, deliverables, and stage approval gates.",
+      "actions": [
+        {
+          "name": "set_gate_status",
+          "description": "Updates one approval-gate status.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "gateId": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "reconsider"
+                ]
+              }
+            },
+            "required": [
+              "gateId",
+              "status"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
