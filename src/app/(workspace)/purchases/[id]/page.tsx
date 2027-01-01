@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 import { CancelPurchaseForm } from "../cancel-purchase-form";
 import { MarkOrderedForm } from "../mark-ordered-form";
 import { ReceiveGoodsForm } from "../receive-goods-form";
@@ -21,18 +21,10 @@ export default async function PurchaseDetailsPage({
   const purchaseId = Number(id);
   if (!Number.isSafeInteger(purchaseId) || purchaseId <= 0) redirect("/purchases");
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError: error, profile } =
+    await getWorkspaceContext();
   if (error || !user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
   const role = profile?.role as ProfileRole | undefined;
   if (!role) redirect("/dashboard");
 

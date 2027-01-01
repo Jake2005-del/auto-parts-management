@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 import { CreateSaleForm, type SaleCustomerOption, type SaleStockOption } from "./sale-form";
 import { SalesList, type SaleListItem } from "./sales-list";
 
@@ -25,18 +25,10 @@ export default function SalesPage() {
 }
 
 async function AuthenticatedSales() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError, profile } =
+    await getWorkspaceContext();
   if (authError || !user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
   const role = profile?.role as ProfileRole | undefined;
 
   if (!role) {
@@ -70,12 +62,33 @@ async function AuthenticatedSales() {
         .filter((id): id is number => id !== null),
     ),
   );
-  const { data: customerRows, error: customerError } = customerIds.length
-    ? await supabase
+  const canCreate =
+    role === "owner" || role === "counter_staff";
+  const [customerRowsResult, createOptionsResult] = await Promise.all([
+    customerIds.length
+      ? supabase
         .from("customers")
         .select("id, name")
         .in("id", customerIds)
-    : { data: [], error: null };
+      : Promise.resolve({ data: [], error: null }),
+    canCreate
+      ? Promise.all([
+          supabase
+            .from("customers")
+            .select("id, name")
+            .eq("is_fictional", true)
+            .eq("status", "active")
+            .order("name"),
+          supabase
+            .from("stock_variants")
+            .select("id, item_id, origin, quality, identifier, quantity, selling_price")
+            .eq("is_active", true)
+            .order("item_id")
+            .order("id"),
+        ])
+      : Promise.resolve(null),
+  ]);
+  const { data: customerRows, error: customerError } = customerRowsResult;
   const customerNames = new Map(
     (customerRows ?? []).map((customer) => [customer.id, customer.name]),
   );
@@ -93,28 +106,15 @@ async function AuthenticatedSales() {
         : customerNames.get(sale.customer_id) ?? "Customer",
   }));
 
-  const canCreate =
-    role === "owner" || role === "counter_staff";
   let customers: SaleCustomerOption[] = [];
   let items: SaleStockOption[] = [];
   let optionLoadError = false;
 
-  if (canCreate) {
-    const [{ data: customerOptions, error: customersError }, { data: itemOptions, error: itemsError }] =
-      await Promise.all([
-        supabase
-          .from("customers")
-          .select("id, name")
-          .eq("is_fictional", true)
-          .eq("status", "active")
-          .order("name"),
-        supabase
-          .from("stock_variants")
-          .select("id, item_id, origin, quality, identifier, quantity, selling_price")
-          .eq("is_active", true)
-          .order("item_id")
-          .order("id"),
-      ]);
+  if (canCreate && createOptionsResult) {
+    const [
+      { data: customerOptions, error: customersError },
+      { data: itemOptions, error: itemsError },
+    ] = createOptionsResult;
     customers = (customerOptions ?? []) as SaleCustomerOption[];
     const itemIds = Array.from(
       new Set((itemOptions ?? []).map((variant) => variant.item_id)),

@@ -8,7 +8,7 @@ import {
   formatPkrCents,
   formatPkrPrice,
 } from "@/lib/sales";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 import {
   EditSaleDraftForm,
   type SaleCustomerOption,
@@ -77,18 +77,10 @@ export default async function SaleDetailsPage({
   const saleId = Number(id);
   if (!Number.isSafeInteger(saleId) || saleId <= 0) redirect("/sales");
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError, profile } =
+    await getWorkspaceContext();
   if (authError || !user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
   const role = profile?.role as ProfileRole | undefined;
   if (!role) redirect("/dashboard");
 

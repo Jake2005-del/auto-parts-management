@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { Badge, type BadgeTone } from "@/components/ui";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 import { formatPkrPrice } from "@/lib/sales";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type DashboardRole =
   | "owner"
@@ -73,11 +73,8 @@ export default function DashboardPage() {
 }
 
 async function AuthenticatedDashboard() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError: error, profile } =
+    await getWorkspaceContext();
 
   if (error && error.name !== "AuthSessionMissingError") {
     const errorName = sanitizeDiagnosticLabel(error.name) ?? "AuthError";
@@ -102,12 +99,6 @@ async function AuthenticatedDashboard() {
 
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
   const role = isDashboardRole(profile?.role) ? profile.role : null;
   if (!role) {
     return (
@@ -122,20 +113,18 @@ async function AuthenticatedDashboard() {
     );
   }
 
-  const { data: canManageStockCorrections, error: permissionError } =
+  const stockCorrectionPermission =
     role === "manager"
-      ? await supabase.rpc("has_permission", {
+      ? supabase.rpc("has_permission", {
           p_permission: "manage_stock_corrections",
         })
-      : { data: role === "owner", error: null };
-  const canRecordMovement =
-    role === "owner" ||
-    (role === "manager" && canManageStockCorrections === true);
+      : Promise.resolve({ data: role === "owner", error: null });
   const canManageCustomers = role === "owner" || role === "counter_staff";
   const canManageSuppliers =
     role === "owner" || role === "warehouse_godown_staff";
 
   const [
+    stockCorrectionPermissionResult,
     partsResult,
     locationsResult,
     customersResult,
@@ -145,6 +134,7 @@ async function AuthenticatedDashboard() {
     movementResult,
     stockAlertResult,
   ] = await Promise.all([
+    stockCorrectionPermission,
     supabase
       .from("stock_items")
       .select("id", { count: "exact", head: true })
@@ -190,6 +180,11 @@ async function AuthenticatedDashboard() {
       .order("name")
       .limit(5),
   ]);
+  const { data: canManageStockCorrections, error: permissionError } =
+    stockCorrectionPermissionResult;
+  const canRecordMovement =
+    role === "owner" ||
+    (role === "manager" && canManageStockCorrections === true);
 
   const movementRows = (movementResult.data ?? []) as DashboardMovement[];
   const movementItemIds = Array.from(

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 import { CustomerForm } from "../customer-form";
 import { CustomerStatusForm } from "../customer-status-form";
 
@@ -16,18 +16,10 @@ export default async function CustomerDetailPage({
     redirect("/customers");
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError: error, profile } =
+    await getWorkspaceContext();
   if (error || !user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
   const role = profile?.role;
 
   const { data: customer, error: customerError } = await supabase

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 import { PurchaseForm } from "./purchase-form";
 import { PurchaseList } from "./purchase-list";
 
@@ -25,18 +25,10 @@ export default function PurchasesPage() {
 }
 
 async function AuthenticatedPurchases() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError: error, profile } =
+    await getWorkspaceContext();
   if (error || !user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
   const role = profile?.role as ProfileRole | undefined;
 
   if (!role) {
@@ -60,12 +52,31 @@ async function AuthenticatedPurchases() {
   const supplierIds = Array.from(
     new Set((purchasesData ?? []).map((purchase) => purchase.supplier_id)),
   );
-  const { data: suppliersData } = supplierIds.length
-    ? await supabase
-        .from("suppliers")
-        .select("id, name")
-        .in("id", supplierIds)
-    : { data: [] };
+  const canCreate = role === "owner";
+  const [suppliersResult, createOptionsResult] = await Promise.all([
+    supplierIds.length
+      ? supabase
+          .from("suppliers")
+          .select("id, name")
+          .in("id", supplierIds)
+      : Promise.resolve({ data: [] }),
+    canCreate
+      ? Promise.all([
+          supabase
+            .from("suppliers")
+            .select("id, name")
+            .eq("is_fictional", true)
+            .eq("status", "active")
+            .order("name"),
+          supabase
+            .from("stock_variants")
+            .select("id, item_id, origin, quality, identifier, quantity")
+            .eq("is_active", true)
+            .order("item_id"),
+        ])
+      : Promise.resolve(null),
+  ]);
+  const { data: suppliersData } = suppliersResult;
 
   const supplierNames = new Map(
     (suppliersData ?? []).map((supplier) => [supplier.id, supplier.name]),
@@ -79,8 +90,6 @@ async function AuthenticatedPurchases() {
     supplier_name: supplierNames.get(purchase.supplier_id) ?? "Supplier",
   }));
 
-  const canCreate = role === "owner";
-
   let suppliers: { id: number; name: string }[] = [];
   let items: {
     id: number;
@@ -92,19 +101,11 @@ async function AuthenticatedPurchases() {
     identifier: string | null;
     quantity: number;
   }[] = [];
-  if (canCreate) {
-    const [{ data: activeSuppliers }, { data: stockVariants }] = await Promise.all([
-      supabase
-        .from("suppliers")
-        .select("id, name")
-        .eq("is_fictional", true)
-        .eq("status", "active")
-        .order("name"),
-      supabase
-        .from("stock_variants")
-        .select("id, item_id, origin, quality, identifier, quantity, is_active")
-        .order("item_id")
-    ]);
+  if (canCreate && createOptionsResult) {
+    const [
+      { data: activeSuppliers },
+      { data: stockVariants },
+    ] = createOptionsResult;
     suppliers = activeSuppliers ?? [];
     const itemIds = Array.from(
       new Set((stockVariants ?? []).map((variant) => variant.item_id)),
@@ -125,21 +126,19 @@ async function AuthenticatedPurchases() {
         },
       ]),
     );
-    items = (stockVariants ?? [])
-      .filter((variant) => variant.is_active)
-      .map((variant) => {
-        const item = itemNames.get(variant.item_id);
-        return {
-          id: variant.id,
-          item_id: variant.item_id,
-          name: item?.name ?? "Stock item",
-          primary_identifier: item?.primary_identifier ?? null,
-          origin: variant.origin,
-          quality: variant.quality,
-          identifier: variant.identifier,
-          quantity: variant.quantity,
-        };
-      });
+    items = (stockVariants ?? []).map((variant) => {
+      const item = itemNames.get(variant.item_id);
+      return {
+        id: variant.id,
+        item_id: variant.item_id,
+        name: item?.name ?? "Stock item",
+        primary_identifier: item?.primary_identifier ?? null,
+        origin: variant.origin,
+        quality: variant.quality,
+        identifier: variant.identifier,
+        quantity: variant.quantity,
+      };
+    });
   }
 
   return (

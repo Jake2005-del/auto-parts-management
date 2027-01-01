@@ -6,7 +6,7 @@ import {
   WorkspaceShell,
   type WorkspaceRole,
 } from "@/components/workspace-shell";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 
 const workspaceRoles: WorkspaceRole[] = [
   "owner",
@@ -38,21 +38,12 @@ async function AuthenticatedWorkspace({
 }: {
   children: ReactNode;
 }) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { user, authError, profile, profileError } =
+    await getWorkspaceContext();
 
   if (authError || !user) {
     redirect("/login");
   }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
 
   if (profileError) {
     console.error("Unable to load workspace role.", {

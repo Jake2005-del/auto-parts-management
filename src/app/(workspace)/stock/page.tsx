@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 import { CreateStockItemForm } from "./create-stock-item-form";
 import { StockForm } from "./stock-form";
 import { StockItems } from "./stock-items";
@@ -87,21 +87,12 @@ async function AuthenticatedStock({
   initialSearch: string;
   highlightedItemId: string | null;
 }) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError: error, profile } =
+    await getWorkspaceContext();
 
   if (error || !user) {
     redirect("/login");
   }
-
-  const { data: profile } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
 
   const role = profile?.role as ProfileRole | undefined;
 
@@ -121,59 +112,72 @@ async function AuthenticatedStock({
     );
   }
 
-  const { data: canManageVariantPolicies } =
+  const variantPolicyPermission =
     role === "manager"
-      ? await supabase.rpc("has_permission", {
+      ? Promise.resolve(supabase.rpc("has_permission", {
           p_permission: "manage_inventory_variant_policies",
+        }))
+      : Promise.resolve({ data: role === "owner", error: null });
+  const stockCorrectionPermission =
+    role === "manager"
+      ? supabase.rpc("has_permission", {
+          p_permission: "manage_stock_corrections",
         })
-      : { data: role === "owner" };
+      : Promise.resolve({ data: role === "owner", error: null });
+  const policyHistoryPromise = variantPolicyPermission.then(({ data }) => {
+    if (role !== "owner" && !(role === "manager" && data === true)) {
+      return null;
+    }
 
-  const { data: itemsData, error: itemsError } = await supabase
-    .from("stock_items")
-    .select("id, name, quantity, is_fictional, primary_identifier, notes, selling_price, location_id")
-    .eq("is_fictional", true)
-    .order("name");
-
-  const { data: movementsData, error: movementsError } = await supabase
-    .from("stock_movements")
-    .select("id, item_id, variant_id, movement_type, quantity_delta, reason, created_at")
-    .order("created_at", { ascending: false })
-    .limit(50);
-
-  const { data: locationsData, error: locationsError } = await supabase
-    .from("godown_locations")
-    .select("id, label, area, rack, shelf, bin_box")
-    .eq("is_fictional", true)
-    .order("label")
-    .order("id");
-
-  const { data: variantsData, error: variantsError } = await supabase
-    .from("stock_variants")
-    .select("id, item_id, origin, quality, identifier, quantity, purchase_price, selling_price, location_id, is_active, is_default, return_allowed, return_days, warranty_allowed")
-    .order("item_id")
-    .order("id");
-
-  const { data: policyHistoryData, error: policyHistoryError } =
-    role === "owner" || (role === "manager" && canManageVariantPolicies === true)
-      ? await supabase
-          .from("stock_variant_policy_history")
-          .select(
-            "id, variant_id, action, previous_return_allowed, previous_return_days, previous_warranty_allowed, new_return_allowed, new_return_days, new_warranty_allowed, changed_by, changed_at",
-          )
-          .order("changed_at", { ascending: false })
-      : { data: [], error: null };
+    return supabase
+      .from("stock_variant_policy_history")
+      .select(
+        "id, variant_id, action, previous_return_allowed, previous_return_days, previous_warranty_allowed, new_return_allowed, new_return_days, new_warranty_allowed, changed_by, changed_at",
+      )
+      .order("changed_at", { ascending: false });
+  });
+  const [
+    { data: itemsData, error: itemsError },
+    { data: movementsData, error: movementsError },
+    { data: locationsData, error: locationsError },
+    { data: variantsData, error: variantsError },
+    { data: canManageVariantPolicies },
+    { data: canManageStockCorrections },
+    policyHistoryResult,
+  ] = await Promise.all([
+    supabase
+      .from("stock_items")
+      .select("id, name, quantity, is_fictional, primary_identifier, notes, selling_price, location_id")
+      .eq("is_fictional", true)
+      .order("name"),
+    supabase
+      .from("stock_movements")
+      .select("id, item_id, variant_id, movement_type, quantity_delta, reason, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("godown_locations")
+      .select("id, label, area, rack, shelf, bin_box")
+      .eq("is_fictional", true)
+      .order("label")
+      .order("id"),
+    supabase
+      .from("stock_variants")
+      .select("id, item_id, origin, quality, identifier, quantity, purchase_price, selling_price, location_id, is_active, is_default, return_allowed, return_days, warranty_allowed")
+      .order("item_id")
+      .order("id"),
+    variantPolicyPermission,
+    stockCorrectionPermission,
+    policyHistoryPromise,
+  ]);
+  const policyHistoryData = policyHistoryResult?.data ?? [];
+  const policyHistoryError = policyHistoryResult?.error ?? null;
 
   const items = (itemsData ?? []) as StockItem[];
   const movements = (movementsData ?? []) as StockMovement[];
   const locations = (locationsData ?? []) as GodownLocation[];
   const variants = (variantsData ?? []) as StockVariant[];
   const policyHistory = (policyHistoryData ?? []) as VariantPolicyHistory[];
-  const { data: canManageStockCorrections } =
-    role === "manager"
-      ? await supabase.rpc("has_permission", {
-          p_permission: "manage_stock_corrections",
-        })
-      : { data: role === "owner" };
   const canManageParts =
     role === "owner";
   const canRecordMovement =

@@ -11,21 +11,13 @@ import {
   type PermissionAuditItem,
   type RoleOverviewItem,
 } from "./role-permission-manager";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 
 export default async function BusinessSettingsPage() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError, profile, profileError } =
+    await getWorkspaceContext();
   if (authError || !user) redirect("/login");
 
-  const { data: profile, error: profileError } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
   if (profileError) {
     console.error("Unable to load business settings role.", {
       code: profileError.code,

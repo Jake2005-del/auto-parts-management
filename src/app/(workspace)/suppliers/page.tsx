@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceContext } from "@/lib/auth/workspace-context";
 import { SupplierForm } from "./supplier-form";
 import { SupplierList } from "./supplier-list";
 
@@ -25,19 +25,10 @@ export default function SuppliersPage() {
 }
 
 async function AuthenticatedSuppliers() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { supabase, user, authError: error, profile } =
+    await getWorkspaceContext();
 
   if (error || !user) redirect("/login");
-
-  const { data: profile } = await supabase
-    .from("app_profiles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
 
   const role = profile?.role as ProfileRole | undefined;
   if (!role) {
